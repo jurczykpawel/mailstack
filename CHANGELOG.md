@@ -4,6 +4,8 @@ All notable changes to mailstack are documented here.
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-11-28
+
 - `npm run init` sets up one brand with a contact form on Workers + D1: D1, `.env`,
   configuration, secrets, deployment and a ready HTML form (ALTCHA, log `none` by default).
 - Cloudflare Email Service sender (`"sender": {"type": "cloudflare"}`, Worker only): the
