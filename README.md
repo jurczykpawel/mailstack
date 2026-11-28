@@ -492,7 +492,8 @@ After editing the configuration, validate it with `npm run mailstack -- config c
 Restart the Docker service with `docker compose up --build -d --force-recreate`, or use
 the guarded `npm run release` from a clean release checkout (setup, schema upgrade, deploy).
 `npm run migrate:worker` applies only the remote schema upgrade after setup; it has no dry-run
-mode. `npm run deploy` alone does not upgrade the schema.
+mode. It sends its queries to the D1 HTTP API with wrangler's credentials (`wrangler auth token`)
+to the database `MAILSTACK_D1_ID`; set `CLOUDFLARE_ACCOUNT_ID` when they can use several accounts. `npm run deploy` alone does not upgrade the schema.
 
 ### Changing the configuration only (`npm run config:push`)
 The Worker bundles `mailstack.json` at build time, so a configuration change (brands,

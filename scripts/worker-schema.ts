@@ -40,6 +40,28 @@ export function remoteStore(query: Query): KyselyStore {
   }
   return new KyselyStore(sqliteDialect(new Driver()), async queries => (await batch(queries)).map(r => r.meta.changes));
 }
+type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+const failure = async (res: Response) => {
+  const body = await res.json().catch(() => ({})) as { success?: boolean; result?: unknown; errors?: { message?: string }[] };
+  return { body, error: !res.ok || body.success !== true ? `(${res.status}) ${body.errors?.map(e => e.message).join('; ') ?? ''}` : '' };
+};
+/** The request `wrangler d1 execute --remote --command` sends (`POST .../query {sql}`), without a process per query. */
+export function d1Query(url: string, headers: Record<string, string>, fetcher: Fetch = fetch): Query {
+  return async sql => {
+    const res = await fetcher(url, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ sql }) });
+    const { body, error } = await failure(res);
+    if (error || !Array.isArray(body.result)) throw new Error(`D1 query failed ${error}`);
+    return body.result as Result[];
+  };
+}
+/** CLOUDFLARE_ACCOUNT_ID, otherwise the only account the credentials can use (as wrangler without a cached choice). */
+export async function d1Account(base: string, headers: Record<string, string>, fetcher: Fetch = fetch, configured?: string): Promise<string> {
+  if (configured) return configured;
+  const { body, error } = await failure(await fetcher(`${base}/accounts?per_page=50`, { headers }));
+  const accounts = body.result as { id: string }[] | undefined;
+  if (error || accounts?.length !== 1) throw new Error('Set CLOUDFLARE_ACCOUNT_ID: the credentials do not select exactly one account.');
+  return accounts[0].id;
+}
 /** Node's core upgrade and the extension ledger, also used before either Worker deployment. No license or delivery setup. */
 export async function migrateWorker(store: KyselyStore, pro?: WorkerSchema, options: Record<string, unknown> = {}) {
   await store.migrate();

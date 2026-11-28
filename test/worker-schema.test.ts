@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
-import { migrateWorker, remoteStore } from '../scripts/worker-schema.ts';
+import { d1Account, d1Query, migrateWorker, remoteStore } from '../scripts/worker-schema.ts';
 import { createSqliteStore } from '../src/core/store/sqlite';
 import { readFileSync } from 'node:fs';
 import type { ExtensionMigration } from '../src/core/ext-migrations';
@@ -43,4 +43,49 @@ it.each([false, true])('upgrades a partial database and adopts existing columns:
     expect(snapshot(db)).toEqual(before);
     expect(db.prepare('pragma quick_check').get()).toEqual({ quick_check: 'ok' });
   } finally { await store.db.destroy(); await other.db.destroy(); db.close(); }
+});
+
+describe('D1 HTTP transport', () => {
+  const url = 'https://api.example/accounts/acc/d1/database/db/query';
+  const reply = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
+  it('posts the whole multi-statement text once and returns the per-statement results', async () => {
+    const result = [{ success: true, results: [{ a: 1 }], meta: { changes: 0 } }, { success: true, results: [], meta: { changes: 2 } }];
+    const fetcher = reply(200, { success: true, errors: [], result });
+    expect(await d1Query(url, { authorization: 'Bearer t' }, fetcher)('select 1;\ninsert into x values (1)')).toEqual(result);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [target, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(target).toBe(url);
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({ authorization: 'Bearer t', 'content-type': 'application/json' });
+    expect(JSON.parse(init.body as string)).toEqual({ sql: 'select 1;\ninsert into x values (1)' });
+  });
+  it.each([[400, { success: false, errors: [{ message: 'SQLITE_ERROR: no such table' }] }], [200, { success: false, errors: [] }],
+    [200, { success: true }], [502, 'bad gateway']])('refuses a failed request (%s)', async (status, body) => {
+    await expect(d1Query(url, {}, reply(status, body))('select 1')).rejects.toThrow(/D1 query failed/);
+  });
+  it('a refused request stops the migration; no later query is sent', async () => {
+    const db = new Database(':memory:'), seen: string[] = [];
+    const fetcher = vi.fn(async (_: string, init: RequestInit) => {
+      const { sql } = JSON.parse(init.body as string) as { sql: string };
+      seen.push(sql);
+      if (sql.includes('CREATE TABLE IF NOT EXISTS jobs')) return new Response(JSON.stringify({ success: false, errors: [{ message: 'boom' }] }), { status: 400 });
+      const parts = sql.split(';').map(s => s.trim()).filter(Boolean);
+      const result = db.transaction(() => parts.map(s => { const st = db.prepare(s); return st.reader ? { success: true, results: st.all(), meta: { changes: 0 } } : { success: true, results: [], meta: { changes: st.run().changes } }; }))();
+      return new Response(JSON.stringify({ success: true, result }));
+    });
+    const store = remoteStore(d1Query(url, {}, fetcher));
+    try {
+      await expect(migrateWorker(store)).rejects.toThrow(/boom/);
+      expect(seen.at(-1)).toContain('CREATE TABLE IF NOT EXISTS jobs');
+      expect(db.prepare("select count(*) n from sqlite_master where name = 'resend_jobs'").get()).toEqual({ n: 1 });
+    } finally { await store.db.destroy(); db.close(); }
+  });
+  it('selects the configured account, or the only account of the credentials', async () => {
+    const none = vi.fn();
+    expect(await d1Account('https://api.example', {}, none, 'configured')).toBe('configured');
+    expect(none).not.toHaveBeenCalled();
+    expect(await d1Account('https://api.example', {}, reply(200, { success: true, result: [{ id: 'only' }] }))).toBe('only');
+    for (const fetcher of [reply(200, { success: true, result: [{ id: 'a' }, { id: 'b' }] }), reply(200, { success: true, result: [] }), reply(403, { success: false })])
+      await expect(d1Account('https://api.example', {}, fetcher)).rejects.toThrow(/CLOUDFLARE_ACCOUNT_ID/);
+  });
 });
