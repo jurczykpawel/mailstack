@@ -14,6 +14,7 @@ const database = env.MAILSTACK_D1_ID?.trim();
 if (!database) throw new Error('MAILSTACK_D1_ID must name the D1 database of the deployment');
 // The credentials wrangler deploys with (API token, API key or the OAuth login); one process instead of one per query.
 const auth = JSON.parse(execFileSync('npx', ['wrangler', 'auth', 'token', '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+if (!auth.token && !(auth.key && auth.email)) throw new Error('wrangler auth token returned no usable credentials');
 const headers: Record<string, string> = auth.token ? { authorization: `Bearer ${auth.token}` } : { 'x-auth-key': auth.key, 'x-auth-email': auth.email };
 const base = env.CLOUDFLARE_API_BASE_URL?.trim() || 'https://api.cloudflare.com/client/v4';
 const account = await d1Account(base, headers, fetch, env.CLOUDFLARE_ACCOUNT_ID?.trim());

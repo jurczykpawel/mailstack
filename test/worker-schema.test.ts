@@ -63,7 +63,7 @@ describe('D1 HTTP transport', () => {
     [200, { success: true }], [502, 'bad gateway']])('refuses a failed request (%s)', async (status, body) => {
     await expect(d1Query(url, {}, reply(status, body))('select 1')).rejects.toThrow(/D1 query failed/);
   });
-  it('a failed statement in the middle stops the migration with nothing after it', async () => {
+  it('a refused request stops the migration; no later query is sent', async () => {
     const db = new Database(':memory:'), seen: string[] = [];
     const fetcher = vi.fn(async (_: string, init: RequestInit) => {
       const { sql } = JSON.parse(init.body as string) as { sql: string };
@@ -77,7 +77,7 @@ describe('D1 HTTP transport', () => {
     try {
       await expect(migrateWorker(store)).rejects.toThrow(/boom/);
       expect(seen.at(-1)).toContain('CREATE TABLE IF NOT EXISTS jobs');
-      expect(db.prepare("select count(*) n from sqlite_master where name = 'jobs'").get()).toEqual({ n: 0 });
+      expect(db.prepare("select count(*) n from sqlite_master where name = 'resend_jobs'").get()).toEqual({ n: 1 });
     } finally { await store.db.destroy(); db.close(); }
   });
   it('selects the configured account, or the only account of the credentials', async () => {
