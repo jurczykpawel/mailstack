@@ -4,6 +4,8 @@ All notable changes to mailstack are documented here.
 
 ## [Unreleased]
 
+## [1.2.7] - 2026-11-28
+
 - `npm run migrate:worker` (and the schema step of `npm run release`) sends the same queries
   straight to the D1 HTTP API instead of starting `wrangler d1 execute` for each one. Set
   `CLOUDFLARE_ACCOUNT_ID` when the credentials can use several accounts.
