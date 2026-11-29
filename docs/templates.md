@@ -198,6 +198,20 @@ Optional `theme.background` (page colour), `theme.headingFont: "serif"`,
 labels and Markdown links). Colours are `#rgb`–`#rrggbbaa`, a colour name or `rgb()`.
 Without them the output is unchanged.
 
+### Footer
+
+Every layout email ends with "Sent by Mailstack" (`languages.layout.<tag>.sentBy`)
+linking to the Mailstack site in the email's language: Polish (and emails without
+a language) to `/pl`, every other language to the English site.
+`mailTemplates.poweredBy: false` (root, or `brands.<id>.mailTemplates.poweredBy`, which
+wins over the root) removes that line from HTML and text. This is a **Mailstack Pro**
+option: it applies only while the Pro license is confirmed (from the license cache, no
+extra lookup per send; resends follow the same rule). Without Pro or with a refused or
+expired license the footer stays; `config check`, `npm run setup` and Node startup warn
+when no `mailstack-pro` extension is configured, and panel capabilities report
+`layout.poweredBy` as enabled or `disabled: license`. It is a warning, not an error,
+because the license is checked at send time and the safe outcome is the footer staying.
+
 ## Optional languages
 
 This is opt-in per brand. Start with the complete example and merge the English

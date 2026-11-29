@@ -19,7 +19,7 @@ export function selectKind(brand: Brand, template: string, data: TemplateData): 
   return value ? own(forms!.selector.values, value) ?? forms!.selector.otherwise : forms!.selector.empty;
 }
 export function prepareEmail(brand: Brand, template: TemplateDef, original: TemplateData, options: {
-  projection?: boolean; selected?: { formKind: string; definition: import('./config-schema.ts').TemplatePatch; locale: string | null }; budget?: WorkBudget; plans: TemplatePlans; locale?: unknown; subject?: string; explicitJsonLd?: import('../types.ts').JsonLdBlock[]; confirmation?: boolean; content?: Body;
+  projection?: boolean; selected?: { formKind: string; definition: import('./config-schema.ts').TemplatePatch; locale: string | null }; budget?: WorkBudget; plans: TemplatePlans; locale?: unknown; subject?: string; explicitJsonLd?: import('../types.ts').JsonLdBlock[]; confirmation?: boolean; content?: Body; poweredBy?: boolean;
 }) {
   const formKind = options.selected?.formKind ?? selectKind(brand, template.id, original);
   const localeInput = brand.mailTemplates?.languages ? normalizeLocale(options.locale) : null;
@@ -49,7 +49,7 @@ export function prepareEmail(brand: Brand, template: TemplateDef, original: Temp
   const copy = own(brand.mailTemplates?.languages?.layout, locale ?? '') ?? own(brand.mailTemplates?.languages?.layout, base ?? '')
     ?? (base === 'en' ? { sentBy: 'Sent by', phoneLabel: 'Phone:' } : { sentBy: 'Wysłano przez', phoneLabel: 'tel:' });
   const headHtml = serializeToHead(options.explicitJsonLd ?? rendered.jsonLd ?? []);
-  const layout = { subject, heading, previewText, headHtml, locale, layoutCopy: copy };
+  const layout = { subject, heading, previewText, headHtml, locale, layoutCopy: copy, poweredBy: options.poweredBy };
   let result;
   if (options.content) {
     const body = renderBody(options.content, brand, data);

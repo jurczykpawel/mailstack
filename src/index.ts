@@ -75,7 +75,8 @@ export function createApp(overrides: Omit<Partial<SendDeps>, "store"> & { store?
   // The deployment's bindings, for the erasure register its jobs write (one set per isolate).
   let jobEnv: object = {};
   // The host resolves resend owners through the keys this isolate loaded for its requests (`fetch` awaits them before routing).
-  const hostKeys: KeyProvider = { authenticate: async (...args) => (await keys)?.authenticate(...args) ?? null, client: id => (overrides.keys ?? loaded)?.client(id) };
+  const hostKeys: KeyProvider = { authenticate: async (...args) => (await keys)?.authenticate(...args) ?? null, client: id => (overrides.keys ?? loaded)?.client(id),
+    licensed: async defer => await (overrides.keys ?? await keys)?.licensed?.(defer) ?? false };
   // Extensions come only from the static Pro build; keys stay with `pro` above (license cache in D1). Resend sends through the same provider as `/v1/send`.
   const extensions = (store: KyselyStore) => host ??= createExtensionHost(config, store, async module => {
     if (module === "mailstack-pro" && extension) return { default: extension };

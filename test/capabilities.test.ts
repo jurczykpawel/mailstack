@@ -8,6 +8,7 @@ import { tokenSha256, type Client, type KeyProvider } from '../src/clients';
 import { createApp } from '../src/index';
 import { createAccessVerifier } from '../src/core/access';
 import { capabilities } from '../src/core/capabilities';
+import { templatePlans } from '../src/templates/config';
 import { panelEnv, panelClaims, signPanel } from './fixtures/panel';
 import { testKeys } from './fixtures/keys';
 import { accessEnv, accessKeyPair, certsFetch, publicJwk, signAccessJwt } from './fixtures/access';
@@ -25,14 +26,15 @@ type Caps = { license: { state: string }; principal: { role: string; brands: unk
 let licensed = true, widen = false;
 function licenseKeys(config: Pick<Config, 'clients'>): KeyProvider {
   const base = testKeys(config);
-  return { client: base.client, async authenticate(token, e) {
+  return { client: base.client, licensed: async () => licensed, async authenticate(token, e) {
     const client = await base.authenticate(token, e);
     if (!client || licensed || 'denied' in client) return client;
     return { denied: 'license', client: widen ? { ...client, scopes: [...client.scopes, 'send'], brands: '*', templates: '*' } as Client : client };
   } };
 }
 const sent: unknown[] = [];
-const delivery = { provider: 'ses', sendEmail: async (message: unknown) => { sent.push(message); return { ok: true, status: 200, messageId: 'ses-1' }; } } as unknown as Pick<SendDeps, 'sendEmail' | 'provider'>;
+const sentParams: { html: string; text: string }[] = [];
+const delivery = { provider: 'ses', sendEmail: async (message: unknown, params?: { html: string; text: string }) => { sent.push(message); if (params) sentParams.push(params); return { ok: true, status: 200, messageId: 'ses-1' }; } } as unknown as Pick<SendDeps, 'sendEmail' | 'provider'>;
 
 describe('capabilities', () => {
   let store: KyselyStore, cfg: Config, runtime: Awaited<ReturnType<typeof loadExtensions>>;
@@ -51,7 +53,7 @@ describe('capabilities', () => {
   const call = async (path = '/capabilities', role: 'viewer' | 'admin' = 'admin', token = panelToken, method = 'GET') =>
     runtime.fetch(await signPanel(new Request('http://localhost' + path, { method, body: method === 'GET' ? undefined : '{}' }), token, panelClaims(role)), env);
   const caps = async (role: 'viewer' | 'admin' = 'admin') => { const r = await call('/internal/v2/capabilities', role); expect(r.status).toBe(200); return await r.json() as Caps; };
-  const app = () => createApp({ store, keys: runtime.keys, sendEmail: delivery.sendEmail, provider: 'ses' });
+  const app = () => createApp({ store, keys: runtime.keys, sendEmail: delivery.sendEmail, provider: 'ses', templates: templatePlans(cfg) });
   const send = (token: string) => app().fetch(new Request('https://mail.example/v1/send', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ brand: 'acme', template: 'notice', heading: 'Hi' }) }), env as unknown as Env, { waitUntil() {} } as unknown as ExecutionContext);
 
@@ -72,7 +74,7 @@ describe('capabilities', () => {
     expect(JSON.stringify(body)).not.toContain(String(transit.keys[0].d));
     expect(body.features).toEqual({ panel: { state: 'enabled' }, webhooks: { state: 'enabled' }, 'resend.replay': { state: 'enabled' },
       'resend.source': { state: 'disabled', reason: 'not_configured' }, 'aws.status': { state: 'disabled', reason: 'role' }, 'aws.test': { state: 'disabled', reason: 'role' },
-      events: { durable: false, reason: 'not_configured' }, 'subjects.erase': { state: 'disabled', reason: 'erasure_registry_unavailable' } });
+      'layout.poweredBy': { state: 'disabled', reason: 'not_configured' }, events: { durable: false, reason: 'not_configured' }, 'subjects.erase': { state: 'disabled', reason: 'erasure_registry_unavailable' } });
     expect((await caps('viewer')).features).toMatchObject({ webhooks: { reason: 'role' }, 'resend.replay': { reason: 'role' } });
   });
 
@@ -95,13 +97,34 @@ describe('capabilities', () => {
     const body = await caps();
     expect(body.license).toEqual({ state: 'invalid' });
     const { events: _, ...pro } = body.features;
-    expect(Object.values(pro)).toEqual(Array(7).fill({ state: 'disabled', reason: 'license' }));
+    expect(Object.values(pro)).toEqual(Array(8).fill({ state: 'disabled', reason: 'license' }));
     for (const [path, method] of [['/internal/v2/messages', 'GET'], ['/internal/v2/audit/head', 'GET'], ['/internal/ext/pro/webhooks', 'GET'],
       ['/internal/v2/capabilities', 'POST'], ['/internal/v2/subjects/export', 'POST']]) {
       const response = await call(path, 'admin', panelToken, method);
       expect(response.status).toBe(403);
       expect(await response.json()).toMatchObject({ code: 'license_required' });
     }
+  });
+
+  it('hides the Mailstack footer only with the option off and a confirmed Pro license', async () => {
+    const footer = () => { const m = sentParams.at(-1)!; return [m.html.includes('mailstack.techskills.academy'), m.text.includes('Mailstack (')]; };
+    await configure({ mailTemplates: { version: 1, poweredBy: false } });
+    expect((await send('full-key')).status).toBe(200);
+    expect(footer()).toEqual([false, false]);
+    expect((await caps()).features['layout.poweredBy']).toEqual({ state: 'enabled' });
+    licensed = false;
+    expect((await send('full-key')).status).toBe(200);
+    expect(footer()).toEqual([true, true]);
+    expect((await caps()).features['layout.poweredBy']).toEqual({ state: 'disabled', reason: 'license' });
+    licensed = true;
+    await configure({ mailTemplates: { version: 1, poweredBy: false }, brands: { acme: { ...example.brands.acme, mailTemplates: { poweredBy: true } } } });
+    expect((await send('full-key')).status).toBe(200);
+    expect(footer()).toEqual([true, true]);
+    await configure({ mailTemplates: { version: 1, poweredBy: false } }, false);
+    runtime = await loadExtensions(cfg, store, async () => ({ default: { name: 'keys', keys: testKeys } }), delivery);
+    expect((await send('full-key')).status).toBe(200);
+    expect(footer()).toEqual([true, true]);
+    expect((await caps()).features['layout.poweredBy']).toEqual({ state: 'disabled', reason: 'not_configured' });
   });
 
   it('N: a wrong token is 401 and a denial never widens the configured principal', async () => {

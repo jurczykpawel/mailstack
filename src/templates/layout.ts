@@ -5,7 +5,8 @@ import { isHttpUrl } from "../urls.ts";
 /** Default greeting: neutral, so a name never needs the Polish vocative. */
 export const GREETING = "Dzień dobry,";
 
-const MAILSTACK_HOME_URL = "https://mailstack.techskills.academy/pl";
+/** The site's language versions (hreflang): Polish at /pl, English as the default. */
+const homeUrl = (locale?: string | null) => `https://mailstack.techskills.academy/${!locale || locale.split("-")[0] === "pl" ? "pl" : ""}`;
 
 /** Escape the five HTML-significant characters. Applied to every untrusted value. */
 export function escapeHtml(s: string): string {
@@ -150,7 +151,7 @@ export function metadataBlock(items: { label: Content; value: string }[], sink?:
   return sink ? "" : output.result();
 }
 
-type LayoutParts = { locale?: string | null; layoutCopy?: { sentBy: string; phoneLabel: string } } & Omit<LayoutInput, "heading" | "previewText" | "bodyHtml" | "bodyText"> & { heading: Content; previewText?: Content; bodyHtml: Content | Emit; bodyText: Content | Emit };
+type LayoutParts = { locale?: string | null; poweredBy?: boolean; layoutCopy?: { sentBy: string; phoneLabel: string } } & Omit<LayoutInput, "heading" | "previewText" | "bodyHtml" | "bodyText"> & { heading: Content; previewText?: Content; bodyHtml: Content | Emit; bodyText: Content | Emit };
 export function renderLayout(brand: Brand, input: LayoutParts, sinks?: { html: Output; text: Output }): RenderedEmail {
   const output = sinks?.html ?? new Output();
   const { theme } = brand;
@@ -212,7 +213,7 @@ export function renderLayout(brand: Brand, input: LayoutParts, sinks?: { html: O
               </td>
             </tr>
           </table>
-          <p style="margin:16px 0 0 0;font-size:11px;color:#b0b0b0;">${esc(input.layoutCopy?.sentBy ?? "Wysłano przez")} <a href="${esc(MAILSTACK_HOME_URL)}" style="color:#b0b0b0;text-decoration:none;">Mailstack</a></p>
+          ${input.poweredBy === false ? "" : out => out.html`<p style="margin:16px 0 0 0;font-size:11px;color:#b0b0b0;">${esc(input.layoutCopy?.sentBy ?? "Wysłano przez")} <a href="${esc(homeUrl(input.locale))}" style="color:#b0b0b0;text-decoration:none;">Mailstack</a></p>`}
         </td>
       </tr>
     </table>
@@ -235,6 +236,6 @@ function renderLayoutText(brand: Brand, input: LayoutParts, output = new Output(
   if (brand.theme.address) output.raw(["\n", brand.theme.address]);
   if (brand.theme.phone) output.raw(["\n", input.layoutCopy?.phoneLabel ?? "tel:", " ", brand.theme.phone]);
   if (isHttpUrl(brand.theme.siteUrl)) output.raw(["\n", brand.theme.siteUrl]);
-  output.raw(["\n\n", input.layoutCopy?.sentBy ?? "Wysłano przez", " Mailstack (", MAILSTACK_HOME_URL, ")"]);
+  if (input.poweredBy !== false) output.raw(["\n\n", input.layoutCopy?.sentBy ?? "Wysłano przez", " Mailstack (", homeUrl(input.locale), ")"]);
   return output.result();
 }

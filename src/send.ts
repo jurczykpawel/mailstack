@@ -467,6 +467,13 @@ export interface RenderAndSendParams extends DeliveryContext {
    * markup"; any array (including empty) overrides it wholesale.
    */
   explicitJsonLd?: JsonLdBlock[];
+  /** False hides the "Sent by Mailstack" footer; see `poweredBy`. */
+  poweredBy?: boolean;
+}
+
+/** The footer stays unless the brand turned it off and Pro confirms its license (cached state; no lookup without the option). */
+export async function poweredBy(deps: SendDeps, brand: Brand): Promise<boolean> {
+  return !(deps.templates ?? compiledTemplates).hideFooter?.includes(brand.id) || !await deps.keys?.licensed?.(deps.waitUntil).catch(() => false);
 }
 
 /**
@@ -484,6 +491,7 @@ export async function renderAndSend(
 ): Promise<SendResult> {
   const plans = deps.templates ?? compiledTemplates;
   const localeInput = brand.mailTemplates?.languages ? normalizeLocale(params.locale) : null;
+  if (!params.prepared) params = { ...params, poweredBy: await poweredBy(deps, brand) };
   return deliver(deps, env, brand, template, data, { from: brand.from, attachments: params.attachments, to: params.to, replyTo: params.replyTo }, {
     ...params, localeInput, explicitSubject: params.subject,
     legacySubject: legacyData => {

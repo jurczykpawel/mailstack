@@ -17,7 +17,12 @@ export interface TemplatePlans {
   /** Named templates by owner: "" for global, otherwise the brand id. */
   custom?: Record<string, Record<string, CustomPlan>>;
   markdown?: Record<string, MarkdownPlan>;
+  /** Brands whose `mailTemplates.poweredBy` (brand over global) is false; honored only with a confirmed Pro license. */
+  hideFooter?: string[];
 }
+/** A warning, not an error: the license is checked at send time and the footer simply stays without it. */
+export const POWERED_BY_WARNING = "$.mailTemplates.poweredBy: false requires Mailstack Pro with a valid license; the Mailstack footer stays";
+export const hideFooter = (config: Config) => Object.entries(config.brands).filter(([, b]) => (b.mailTemplates?.poweredBy ?? config.mailTemplates?.poweredBy) === false).map(([id]) => id);
 const HEADER_SLOTS: Partial<Record<TemplateId, Record<string, string[]>>> = {
   received: { previewText: ["intro"] },
   welcome: { heading: ["headingWithName", "headingWithoutName"] },
@@ -239,6 +244,8 @@ export function compileTemplatePlans(config: Config, fail: Fail): TemplatePlans 
       plans.warnings.push(`$.sources.${id}.events.${event}.fields: base copy used for ${locale}`);
   }
   plans.custom = compileCustom(config, fail);
+  plans.hideFooter = hideFooter(config);
+  if (plans.hideFooter.length && !config.extensions.some(e => e.module === "mailstack-pro")) plans.warnings.push(POWERED_BY_WARNING);
   if (bytes(plans) > 8 * 1024 * 1024) fail(["mailTemplates"], "plan byte limit");
   cache.set(config, freezePlans(plans));
   return plans;

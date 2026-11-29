@@ -63,7 +63,7 @@ export function configuredBody(brand: Brand, patch: TemplatePatch, plans: Templa
   return { html: emit("html"), text: emit("text") };
 }
 export function renderConfigured(brand: Brand, patch: TemplatePatch, plans: TemplatePlans, data: TemplateData,
-  input: { subject: Content; heading: Content; previewText?: Content; headHtml?: string; locale?: string | null; layoutCopy?: { sentBy: string; phoneLabel: string } }) {
+  input: { subject: Content; heading: Content; previewText?: Content; headHtml?: string; locale?: string | null; layoutCopy?: { sentBy: string; phoneLabel: string }; poweredBy?: boolean }) {
   const encodings = new Output().encodings;
   const subject = new Output(998, false, false, encodings);
   subject.raw(input.subject);
