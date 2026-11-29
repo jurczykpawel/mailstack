@@ -4,7 +4,7 @@ import { resolvePresentation } from "../templates/locale.ts";
 import { templatePlans } from "../templates/config.ts";
 import { sql } from 'kysely';
 import { permits } from '../clients';
-import { renderAndSend, prepareSend } from '../send';
+import { renderAndSend, prepareSend, poweredBy } from '../send';
 import { getTemplate } from '../templates';
 import type { Env, SendDeps, SendResult, Attachment } from '../types';
 import type { Config } from './config/schema';
@@ -61,7 +61,7 @@ export function createResendService(cfg: Config, store: KyselyStore, env: Env, d
     const source: ResendSource = { id, brand: m.brand, template: m.template, strategy: policy.resend,
       replay: policy.resend === 'replay' ? replay! : null, ref_sealed: m.ref_sealed,
       ...(owner ? { owner: { clientId: owner.id, callback: { ...owner.resendCallback! } } } : {}) };
-    return { m, source, brand, template, policy };
+    return { m, source, brand, template, policy, poweredBy: await poweredBy({ ...deps, templates: plans }, brand) };
   }
   async function validate(id: string, value: unknown, mac?: string | null, onPreparationFailure?: () => Promise<void>): Promise<ResendPayload> {
     const parsed = resendPayload.safeParse(value);
@@ -122,7 +122,7 @@ export function createResendService(cfg: Config, store: KyselyStore, env: Env, d
   function prepare(info: Awaited<ReturnType<typeof inspect>>, payload: ResendPayload, ref?: string, attachments?: Attachment[]) {
     return prepareSend({ ...deps, logging: cfg.logging, templates: plans }, info.brand, info.template, payload.data, {
       to: payload.to, replyTo: payload.replyTo, subject: payload.subjectOverride, explicitJsonLd: payload.markup, locale: payload.locale,
-      clientId: info.m.client_id, ref, attachments,
+      clientId: info.m.client_id, ref, attachments, poweredBy: info.poweredBy,
     }, info.policy);
   }
   async function preparationFailure(job: ResendJob, error: unknown) {

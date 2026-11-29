@@ -18,6 +18,8 @@ export interface Denied { denied: "license"; client: Client }
 export interface KeyProvider {
   authenticate(token: string, env: object, defer?: Defer): Promise<Client | Denied | null>;
   client(id: string): Client | undefined;
+  /** Whether the Pro license is confirmed, from the provider's license cache. */
+  licensed?(defer?: Defer): Promise<boolean>;
 }
 /** Worker build of Mailstack Pro, generated into `src/core/pro.generated.ts` by `npm run setup`. */
 export type ProKeys = (config: Config, env: object) => KeyProvider;

@@ -41,7 +41,17 @@ describe('configured template delivery', () => {
   });
   it('uses canonical locale, custom aliases and layout copy', () => {
     const result = render(configured({ contact: { locales: { en: { subject: 'Message', labels: { name: 'Name', 'Imię i nazwisko': 'Full name', phone: 'Phone' }, copy: { messageLabel: 'Message' } } } } }, { languages: { default: 'pl', allowed: ['pl', 'en'] } }), 'contact', { NAME: 'Jane', 'Imię i nazwisko': 'Doe', phone: '123' }, 'EN-us');
-    expect(result.html).toContain('lang="en"'); expect(result.text).toContain('Name: Jane'); expect(result.text).toContain('Full name: Doe'); expect(result.text).toContain('Sent by Mailstack'); expect(result.html).toContain('https://mailstack.techskills.academy/pl');
+    expect(result.html).toContain('lang="en"'); expect(result.text).toContain('Name: Jane'); expect(result.text).toContain('Full name: Doe'); expect(result.text).toContain('Sent by Mailstack (https://mailstack.techskills.academy/)'); expect(result.html).toContain('href="https://mailstack.techskills.academy/"');
+    expect(render(configured({}, { languages: { default: 'pl', allowed: ['pl', 'en'] } }), 'contact', {}, 'pl').text).toContain('Wysłano przez Mailstack (https://mailstack.techskills.academy/pl)');
+  });
+  it('warns that hiding the Mailstack footer needs Pro and lists the brands that ask for it', () => {
+    const off = { ...structuredClone(example), mailTemplates: { version: 1, poweredBy: false } };
+    expect(templatePlans(parseConfig(off)).warnings).toContain('$.mailTemplates.poweredBy: false requires Mailstack Pro with a valid license; the Mailstack footer stays');
+    const pro = parseConfig({ ...off, extensions: [{ module: 'mailstack-pro' }], brands: { ...off.brands, demo: { ...off.brands.demo, mailTemplates: { poweredBy: true } } } });
+    expect(templatePlans(pro).warnings.some(w => w.includes('poweredBy'))).toBe(false);
+    expect(templatePlans(pro).hideFooter).toEqual(['acme']);
+    expect(render(configured(), 'notice', { heading: 'Hi' }).html).toContain('Mailstack</a>');
+    expect(prepareEmail(pro.brands.acme, getTemplate('notice')!, { heading: 'Hi' }, { plans: templatePlans(pro), poweredBy: false }).text).not.toContain('Mailstack');
   });
   it.each(['', ' ', '\n'])('uses a configured CTA fallback for %j', ctaLabel => {
     for (const id of ['notice', 'welcome']) {

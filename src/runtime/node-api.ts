@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { mkdir, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { config } from '../core/config';
+import { config, compiledTemplates } from '../core/config';
+import { POWERED_BY_WARNING } from '../templates/config';
 import { effectivePolicies } from '../core/config/schema';
 import { parseIndexKeys, parseKeyring } from '../core/keyring';
 import { createSqliteStore } from '../core/store/sqlite';
@@ -100,6 +101,7 @@ export async function startServer(handler: Fetch, env: Env, port = 8080) {
 }
 async function main() {
   process.umask(0o077);
+  if (compiledTemplates.warnings.includes(POWERED_BY_WARNING)) console.warn(POWERED_BY_WARNING);
   const env: Env = { ...process.env, SES_REGION: process.env.SES_REGION ?? 'eu-west-1',
     SES_ACCESS_KEY_ID: process.env.SES_ACCESS_KEY_ID ?? '', SES_SECRET_ACCESS_KEY: process.env.SES_SECRET_ACCESS_KEY ?? '',
     TURNSTILE_SECRET: process.env.TURNSTILE_SECRET ?? '', ALTCHA_HMAC_KEY: process.env.ALTCHA_HMAC_KEY ?? '', API_KEY: process.env.API_KEY ?? '' };

@@ -57,8 +57,8 @@ const custom = customVariant.extend({ subject: text, heading: text, fields: map(
   secretFields: z.array(field).max(43).optional(), requiredFields: z.array(field).max(43).optional(), layout: z.literal("none").optional(), locales: locales(customVariant).optional() });
 const customs = map(id, custom).refine(value => Object.keys(value).length <= 64);
 const common = z.strictObject({ copy: map(field, text).optional(), labels: map(field, label).optional() });
-export const mailTemplatesSchema = z.strictObject({ version: z.literal(1), defaults: common.optional(), templates: map(templateId, template).optional(), custom: customs.optional() });
-export const brandMailTemplatesSchema = z.strictObject({ defaults: common.optional(), templates: map(templateId, template).optional(), custom: customs.optional(),
+export const mailTemplatesSchema = z.strictObject({ version: z.literal(1), poweredBy: z.boolean().optional(), defaults: common.optional(), templates: map(templateId, template).optional(), custom: customs.optional() });
+export const brandMailTemplatesSchema = z.strictObject({ poweredBy: z.boolean().optional(), defaults: common.optional(), templates: map(templateId, template).optional(), custom: customs.optional(),
   languages: z.strictObject({ default: language, allowed: z.array(language).min(1).max(8),
     layout: locales(z.strictObject({ sentBy: label, phoneLabel: label })).optional() }).optional(),
   forms: z.strictObject({ selector: z.strictObject({ byTemplate: map(templateId, field), values: map(z.string().min(1).refine(v => safeKey(v) && v.trim() === v), id), empty: id, otherwise: id }),

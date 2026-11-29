@@ -5,6 +5,7 @@ import { parseTransitKeys } from './keyring';
 import { panelAllows, type PanelPrincipal } from './panel';
 import { cloudflarePlan, effectivePolicies, type Config } from './config/schema';
 import type { ExtensionHost } from './extension-host';
+import { hideFooter } from '../templates/config';
 import type { KyselyStore } from './store';
 
 /** Panel protocol versions this API serves (v1 was removed with assertion v2). */
@@ -16,7 +17,7 @@ export const NODE_SNAPSHOTS = 7;
 /** What the running host contributes: its platform and its extension host. */
 export interface CapabilityHost { platform: 'worker' | 'node'; extensions(): Promise<Pick<ExtensionHost, 'features' | 'resendSource'> & Partial<Pick<ExtensionHost, 'durableEvents' | 'refresh' | 'jobs'>>> }
 type Feature = { state: 'enabled' } | { state: 'disabled' | 'unavailable'; reason: string };
-const FEATURES = ['panel', 'webhooks', 'resend.replay', 'resend.source', 'aws.status', 'aws.test'] as const;
+const FEATURES = ['panel', 'webhooks', 'resend.replay', 'resend.source', 'aws.status', 'aws.test', 'layout.poweredBy'] as const;
 type Name = typeof FEATURES[number];
 // Outbound HTTP on the Worker needs the egress service (URL, signing keys, Access token); without it these stay off instead of falling back to fetch.
 const EGRESS: Name[] = ['webhooks', 'resend.source'];
@@ -35,9 +36,9 @@ export async function capabilities(env: object, store: KyselyStore, cfg: Config,
   const resend = new Set(effectivePolicies(cfg).map(p => p.policy.resend)), free = cloudflarePlan(cfg) === 'free';
   const admin = panelAllows(panel, 'admin'), full = panel.brands === '*' && panel.templates === '*';
   const configured: Record<Name, boolean> = { panel: true, webhooks: options?.webhooks !== undefined, 'resend.replay': resend.has('replay'),
-    'resend.source': resend.has('source'), 'aws.status': !!cfg.events?.ses, 'aws.test': options?.aws !== undefined };
+    'resend.source': resend.has('source'), 'aws.status': !!cfg.events?.ses, 'aws.test': options?.aws !== undefined, 'layout.poweredBy': hideFooter(cfg).length > 0 };
   const allowed: Record<Name, boolean> = { panel: true, webhooks: admin && panel.scopes.includes('webhooks:write'),
-    'resend.replay': panelAllows(panel, 'operator'), 'resend.source': panelAllows(panel, 'operator'), 'aws.status': admin && full, 'aws.test': admin && full };
+    'resend.replay': panelAllows(panel, 'operator'), 'resend.source': panelAllows(panel, 'operator'), 'aws.status': admin && full, 'aws.test': admin && full, 'layout.poweredBy': true };
   const state = (name: Name): Feature => {
     const off = (reason: string, s: 'disabled' | 'unavailable' = 'disabled') => ({ state: s, reason });
     if (panel.denied) return off('license');

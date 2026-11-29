@@ -4,7 +4,7 @@ import { relative, resolve, isAbsolute } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 import { readConfigFile } from "../src/core/config/node.ts";
 import { loadConfig } from "../src/core/config/load.ts";
-import { templatePlans } from "../src/templates/config.ts";
+import { templatePlans, POWERED_BY_WARNING } from "../src/templates/config.ts";
 import { requireKeyProvider } from "../src/clients.ts";
 import { loadEnv } from "./env.ts";
 
@@ -24,6 +24,7 @@ try {
   const config = loadConfig(json);
   if (worker) (await import(worker)).checkConfig(config);
   else requireKeyProvider(config);
+  if (templatePlans(config).warnings.includes(POWERED_BY_WARNING)) console.warn(POWERED_BY_WARNING);
   const sha = createHash("sha256").update(json).digest("hex");
   const outputs: [string, string][] = [
     ["src/core/config/bundled.ts", `export const CONFIG_JSON = ${JSON.stringify(json)};\nexport const BUILD_CONFIG_SHA = "${sha}";\nexport const VALIDATED_CONFIG = ${JSON.stringify(config)};\nexport const TEMPLATE_PLANS = ${JSON.stringify(templatePlans(config))};\n`],
