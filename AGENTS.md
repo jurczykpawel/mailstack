@@ -278,6 +278,12 @@ chrome (header band with logo/accent + footer with address/phone/site) lives in 
 content. The type is chosen by the `template` control key — **public requests are always
 pinned to `contact`**; only trusted requests may pick another type.
 
+The "Sent by Mailstack" footer links to the site in the email's language (`/pl` for Polish and
+no language, `/` otherwise). `mailTemplates.poweredBy: false` (root or brand, brand wins;
+compiled into `plans.hideFooter`) removes it only while the key provider's `licensed()` (Pro
+license cache) confirms the license; capabilities report `layout.poweredBy`. See
+[footer](docs/templates.md#footer).
+
 Every value is HTML-escaped. Subjects/headings follow the existing brand conventions; new
 copy uses hyphens and colons (no em-dashes). Without presentation patches, the built-in recipes retain the legacy output.
 See [template configuration](docs/templates.md) before changing text or languages.

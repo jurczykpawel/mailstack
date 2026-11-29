@@ -547,7 +547,7 @@ The panel Worker reads brands and templates from the API at run time and needs n
 - **One full API key, free** — additional and restricted keys are a Mailstack Pro feature; see [API keys: free and Pro](#api-keys-free-and-pro).
 - **Two modes** — public (Turnstile + origin + honeypot + rate limit) and trusted (Bearer token).
 - **Template types** — `contact`, `welcome`, `received`, `payment`, `refund`, `notice`, `license`, `bank-transfer`; one branded layout.
-- **Footer branding** — change `MAILSTACK_HOME_URL` in `src/templates/layout.ts` to customize the mailstack link in HTML and plain-text emails.
+- **Footer branding** — "Sent by Mailstack" links to the site in the email's language (`/pl` for Polish); Mailstack Pro can remove it with `mailTemplates.poweredBy: false` ([footer](docs/templates.md#footer)).
 - **Auto-reply** — optional confirmation to the submitter (`autoReply: true` on the brand), sent non-blocking via `ctx.waitUntil`. Its text comes from configuration only; a request can turn it off with `"autoreply": "0"` but cannot turn it on.
 - **Sellf webhook source** — maps e-commerce events to branded emails (`/v1/hooks/sellf`).
 - **D1 storage** — atomic rate limits and ALTCHA usage records. **Secret scanning** in pre-commit + CI.
@@ -755,7 +755,8 @@ see [Sellf webhook](#sellf-event-contract)). `brands`, `templates` and `recipien
 
 Everything beyond that single key is Mailstack Pro (valid license):
 additional `clients` with their own tokens, brand/template/scope restrictions,
-`recipientOverride: false`, `rate`, `resendCallback`, and the `panel` client. Pro registers
+`recipientOverride: false`, `rate`, `resendCallback`, the `panel` client and removing the Mailstack footer
+(`mailTemplates.poweredBy: false`, [footer](docs/templates.md#footer)). Pro registers
 a key provider through the extension `keys` hook; the core asks it only about tokens other
 than the full key. A recognized scoped token without a valid license returns `403 license_required`
 (except authorized panel capabilities, which report the invalid license); an unknown
