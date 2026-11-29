@@ -4,11 +4,13 @@ All notable changes to mailstack are documented here.
 
 ## [Unreleased]
 
+## [1.2.8] - 2026-11-29
+
 - Mailstack Pro: `mailTemplates.poweredBy: false` (root or per brand, brand wins) removes the
   "Sent by Mailstack" footer from HTML and text while the Pro license is confirmed. Without
   Pro or with a refused license the footer stays; `config check`, setup and Node startup warn
   without a `mailstack-pro` extension; capabilities report `layout.poweredBy`. Key providers
-  may implement `licensed()`; Mailstack Pro does from its next release.
+  may implement `licensed()`; Mailstack Pro does from 0.2.2.
 - The footer link follows the email's language: English and other non-Polish emails link to
   `https://mailstack.techskills.academy/`, Polish emails and emails without a language keep `/pl`.
 
