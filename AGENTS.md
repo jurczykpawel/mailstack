@@ -100,7 +100,8 @@ See [Templates](#templates) for the per-type fields.
 
 ### Public mode (browser forms)
 No bearer token (or an invalid one). The Worker enforces **all** of:
-1. **Origin allowlist** — `Origin` must be in `brand.allowedOrigins`, else `403 origin not allowed`.
+1. **Origin allowlist** — `Origin` must be in `brand.allowedOrigins`, or the API returns 403
+   with `verification failed` for brands with `requireNonce: true` and `origin not allowed` otherwise.
 2. **Honeypot** — a non-empty `botcheck` returns `200 {success:true}` and sends nothing.
 3. **Captcha** — Turnstile by default, or ALTCHA when `brand.captcha` is `altcha`.
    ALTCHA challenges from `GET /altcha/challenge?brand=<id>` expire after 10 minutes;
@@ -170,6 +171,7 @@ Error responses:
 |---|---|---|
 | 400 | `unknown brand` / `invalid JSON` / `invalid recipient` / `unknown template` | bad input |
 | 403 | `origin not allowed` / `verification failed` | public-mode gate failed |
+| 503 | `verification failed` | Nonce storage is unavailable or throws an error while consuming a required nonce. |
 | 413 | `payload too large` | body > 64 KiB (10 MiB for attachment-enabled send clients) |
 | 415 | `attachment type not allowed`, code `attachment_type` | MIME type outside attachment allowlist |
 | 422 | `invalid attachment`, code `attachment_invalid` | invalid attachment shape, name, base64, signature or decoded limits |
