@@ -106,3 +106,14 @@ it("builds external config and verifies subsequent input changes", async () => {
   expect(run().stderr).toContain("$.version");
 });
 
+it("does not warn about the built-in source preset when the file has no sources section", () => {
+  const { sources: _sources, mailTemplates: _templates, ...plain } = JSON.parse(readFileSync("config/mailstack.example.json", "utf8"));
+  const file = join(dir, "no-sources.json"); writeFileSync(file, JSON.stringify(plain));
+  const result = cli(["config", "check", file]);
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toContain("Configuration OK");
+  expect(result.stderr).not.toContain("$.sources.");
+  // Warnings about sources the owner wrote stay.
+  writeFileSync(file, JSON.stringify({ ...plain, sources: { sellf: JSON.parse(readFileSync("docs/sources/sellf.json", "utf8")) } }));
+  expect(cli(["config", "check", file]).stderr).toContain("$.sources.sellf.");
+});

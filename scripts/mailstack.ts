@@ -34,7 +34,9 @@ try {
       let value: unknown;
       try { value = JSON.parse(readConfigFile(file)); } catch { throw new Error("$: invalid JSON or unreadable file"); }
       const config = parseConfig(value);
-      for (const warning of templatePlans(config).warnings) console.warn(warning);
+      // Without a `sources` section the built-in preset fills in; its warnings are about nothing the owner wrote.
+      const preset = !Object.hasOwn(value as object, "sources");
+      for (const warning of templatePlans(config).warnings) if (!(preset && warning.startsWith("$.sources."))) console.warn(warning);
       for (const templates of Object.values(templatePlans(config).custom ?? {})) for (const [id, plan] of Object.entries(templates)) {
         if (!("html" in plan.body) || plan.body.text !== undefined) continue;
         const sample = Object.fromEntries(plan.body.html.fields.map(field => [field, `{${field}}`]));

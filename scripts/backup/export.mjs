@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { b2Client, seal } from '../../src/core/offsite.ts';
+import { b2Advice, b2Client, seal } from '../../src/core/offsite.ts';
 
 // The runtime image has no Wrangler (dev dependency), so D1 is exported through the REST API: start, poll the bookmark, download the signed dump.
 export async function d1Export(database, { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token }, { fetch: get = fetch, wait = sleep, polls = 600 } = {}) {
@@ -61,7 +61,8 @@ export function sourceFrom(values, env) {
 
 async function main() {
   const { values } = parseArgs({ options: { d1: { type: 'string' }, 'sqlite-dir': { type: 'string' } } });
-  const source = sourceFrom(values, process.env), { put } = b2Client(process.env);
+  const source = sourceFrom(values, process.env), b2 = b2Client(process.env);
+  const put = (key, bytes) => b2.put(key, bytes).catch(error => { throw new Error(b2Advice(error, process.env)); });
   for (const key of await exportBackup({ recipient: process.env.BACKUP_AGE_RECIPIENT, ...source, put })) console.log(`uploaded ${key}`);
 }
 
