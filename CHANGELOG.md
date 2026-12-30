@@ -4,6 +4,12 @@ All notable changes to mailstack are documented here.
 
 ## [Unreleased]
 
+## [1.2.9] - 2026-12-30
+
+- `init-register.mjs` and the daily copy say in one sentence which setting to fix when B2 refuses
+  the key or the bucket, or cannot be reached, instead of printing a stack trace.
+- `config check` no longer warns about the built-in Sellf source when the file has no `sources`.
+
 ## [1.2.8] - 2026-11-29
 
 - Mailstack Pro: `mailTemplates.poweredBy: false` (root or per brand, brand wins) removes the

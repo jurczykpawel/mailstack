@@ -20,7 +20,10 @@ export function b2Client({ B2_ENDPOINT, B2_BUCKET, B2_KEY_ID, B2_APP_KEY }: Vars
     try {
       return await Promise.race([(async () => {
         const response = await client.fetch(new URL(`/${B2_BUCKET}/${path}`, endpoint), { ...init, redirect: 'manual', signal: controller.signal });
-        if (!response.ok) { await response.body?.cancel(); throw new Error(`B2 ${init.method ?? 'GET'} failed: HTTP ${response.status}`); }
+        if (!response.ok) {
+          const code = text(await response.text().catch(() => ''), 'Code')[0];
+          throw Object.assign(new Error(`B2 ${init.method ?? 'GET'} failed: HTTP ${response.status}`), { status: response.status, code });
+        }
         return init.method === 'PUT' ? (await response.body?.cancel(), new Uint8Array()) : new Uint8Array(await response.arrayBuffer());
       })(), new Promise<never>((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error('B2 deadline')); }, 2000); })]);
     } finally { clearTimeout(timer!); }
@@ -40,6 +43,17 @@ export function b2Client({ B2_ENDPOINT, B2_BUCKET, B2_KEY_ID, B2_APP_KEY }: Vars
       return keys;
     },
   };
+}
+
+/** One sentence for a refusal the owner can fix by changing their settings; other errors keep their message. */
+export function b2Advice(error: unknown, env: object): string {
+  const { status, code, message } = error as Error & { status?: number; code?: string };
+  const { B2_ENDPOINT, B2_BUCKET, B2_KEY_ID_NAME = 'B2_KEY_ID', B2_KEY_NAME = 'B2_APP_KEY' } = env as Record<string, string | undefined>;
+  if (code === 'InvalidAccessKeyId') return `B2 does not know the key id in ${B2_KEY_ID_NAME}. Copy the keyID of the application key into that file.`;
+  if (status === 404 || code === 'AccessDenied') return `The bucket ${B2_BUCKET} does not exist or this key cannot see it. Check backup.bucket in plan.json and the bucket of that key.`;
+  if (status === 401 || status === 403) return `B2 rejected the key in ${B2_KEY_NAME}. Create a new application key and paste it into that file.`;
+  if (message === 'fetch failed' || message === 'B2 deadline') return `Cannot reach B2 at ${B2_ENDPOINT}. Check backup.endpoint in plan.json.`;
+  return message;
 }
 
 /** Encrypts to the owner's public age key; only the owner can decrypt the payload. */
