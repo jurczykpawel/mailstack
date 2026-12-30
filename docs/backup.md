@@ -21,7 +21,9 @@ old index keys the restored database cannot be searched.
 
 ## One-time setup
 
-1. **Owner key (offline).** On the owner's computer: `age-keygen -o mailstack-backup.key`.
+1. **Owner key (offline).** On the owner's computer: `age-keygen -pq=false -o mailstack-backup.key`
+   (age 1.3 and newer; without the flag it may create a post-quantum `age1pq1...`
+   key, which the installer does not accept).
    Store the file with the other offline keys. The printed `age1...` public key is
    `BACKUP_AGE_RECIPIENT`. The private key never goes to a server.
 2. **Bucket.** Create a private B2 bucket and a lifecycle rule that keeps copies
